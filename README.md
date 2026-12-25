@@ -1,13 +1,13 @@
 <div align="center">
 
-![Minecraft Architect AI Skill — Codex](assets/banner.png)
+![Minecraft Architect AI Skill](assets/banner.png)
 
-**用自然语言规划建筑，在浏览器中检查每个方块。**  
-Plan a Minecraft Java build in plain language, then inspect it block by block in your browser.
+**10 个地区分组 · 100 条建筑与装饰技法 · 一个可离线漫游的 3D 网页**  
+**100 architectural design entries across 10 regions. One offline 3D walkthrough.**
 
-![Codex Skill · Python 3.10+ · WebGL · NBT · Sponge v3 · Litematica](assets/support.svg)
+[**↓ 下载最新版 ZIP · Download ZIP**](https://github.com/yourloopyfish/Minecraft-Architect-AI-Skill/releases/latest/download/Minecraft-Architect-AI-Skill.zip)　·　[版本记录 / Releases](https://github.com/yourloopyfish/Minecraft-Architect-AI-Skill/releases)
 
-[**中文**](#中文)　·　[**English**](#english)　·　[环境准备 / Setup](#setup)　·　[命令行 / CLI](#cli)　·　[SKILL.md](minecraft-scene-design/SKILL.md)
+[中文](#中文)　·　[English](#english)　·　[环境准备 / Setup](#setup)　·　[命令行 / CLI](#cli)　·　[SKILL.md](minecraft-scene-design/SKILL.md)
 
 </div>
 
@@ -15,24 +15,42 @@ Plan a Minecraft Java build in plain language, then inspect it block by block in
 
 ## 中文
 
-**Minecraft Architect AI Skill** 将建筑设计、方块建模与结构检查串在一起。让 Codex 根据占地、风格和用途生成工程，或用 Python 直接处理 JSON。交付物包括可离线打开的 3D 网页、材料清单和可回读的结构文件。
+**Minecraft Architect AI Skill** 把各国建筑传统和 Minecraft Java 版的建模工具放在一起。给 Codex 一个地区、时期和用途，它就能据此安排动线、确定屋顶轮廓、拆分立面纹样。建好后，把 `preview.html` 发给看方案的人，对方用浏览器就能走进建筑。
 
-> **只在浏览器中预览**  
-> 工具以只读方式从本地原版 JAR 加载模型和贴图，不启动游戏、启动器或服务器，也不向存档写入建筑。
+### 各地的建筑风格，怎样落到方块上？
 
-### 从设计到交付
+[地域建筑指南](minecraft-scene-design/references/regions.md)按 10 个地区分组，收录 100 条建筑传统、建筑类型与装饰技法。每条都从**平面与轮廓、纹样位置、方块做法**三个角度展开。
 
-| 阶段 | 主要功能 | 可以检查什么 |
+| 地区与传统 | 设计时先定什么 | 在方块里怎么做 |
 | --- | --- | --- |
-| 建筑设计 | 按地区、时期与用途选择建筑传统，推敲开间、柱网、屋面和纹样 | 远看轮廓，近看构件比例与纹样收口 |
-| 建模与场地 | 用 JSON 或 Python 组织拱券、穹顶、阵列和地形，只读测量 Java 区块 | 占地边界、保护范围、地面高差 |
-| 结构与通行 | 检测分离构件，按声明检查接点、屋面覆盖、路网与视线 | 柱梁断点、屋面漏格、桥头缺口、楼梯方向、入口净空 |
-| 网页审阅 | 加载原版贴图，旋转、剖切、点选方块，沿指定路线漫游 | 材质朝向、室内布局、昼暮效果及天空光与方块光分布 |
-| 导出与复核 | 输出结构、材料清单与检查报告，支持分区、续建和逐格回读 | 文件尺寸、版本、坐标、方块状态和分区完整性 |
+| 中国江南 · 园林厅廊 | 人沿廊行走时，哪一段能看见庭院 | 先在视线高度留出窗洞，再从窗框往内排格栅，沿路检查取景 |
+| 日本京都 · 町家 | 狭长地块上，铺面、居室和小庭院如何相通 | 留出通长侧道和露天天井，让临街木格与后墙错开一层 |
+| 伊朗中部 · 四伊旺庭院 | 四座拱厅如何围合庭院，入口有多深 | 同时推敲正面与纵剖面，让拱口纹带延伸到内侧 |
+| 摩洛哥 · 经学院内庭 | 拼砖、灰泥和木檐如何分层 | 先把四面墙的材料分界对齐，再用凹槽与挑檐做出深浅变化 |
+| 荷兰 · 运河住宅 | 一排窄街屋如何保持节奏又各有轮廓 | 先划分地块和檐高，再分别砌出山墙，接上后方坡屋顶 |
+| 墨西哥瓦哈卡 · 石饰 | 回折纹在转角处能否保持相同宽度 | 先给转角内侧留空，再让相邻纹带错位咬合 |
+
+### 交付一个能断网打开的 3D 网站
+
+**制作端**用 Python 读取本机对应版本的原版 JAR，把模型、用到的贴图和漫游路线写入一个 HTML 文件。**查看端**只需支持 WebGL 的浏览器，无需安装 Python、Minecraft 或启动本地服务器。
+
+| 想看什么 | 在网页里怎么操作 |
+| --- | --- |
+| 整体和室内 | 旋转、缩放，切换俯视或正面，拖动 **剖切 Y** 逐层查看 |
+| 从街道到室内的动线 | 选择预设路线，点 **沿路漫游**，在桥头、转角和门口暂停检查 |
+| 一处材质或照明 | 点击方块读取坐标与状态，切换 **暮色**，结合光照报告核对亮度 |
+
+### 导出前能检查什么？
+
+- **结构**　检查独立构件、柱头与梁底的接触、屋面投影缺口。用 `joints` 和 `covers` 指定关键区域。
+- **通行**　用 `roads[].lines` 标出必经路段。即使存在绕路，指定路段上的断点仍会被报告。
+- **交付**　生成材料清单、检查报告与结构文件。大工程可分区导出、断点续建，并逐格回读核对。
+
+![Codex Skill · Python 3.10+ · WebGL · NBT · Sponge v3 · Litematica](assets/support.svg)
 
 ### 安装
 
-1. 点击仓库上方的 **Code → Download ZIP** 并解压，找到包含 `SKILL.md`、`references/` 和 `scripts/` 的 **`minecraft-scene-design`** 文件夹。保留这个文件夹及其内部结构。
+1. [下载最新版 ZIP](https://github.com/yourloopyfish/Minecraft-Architect-AI-Skill/releases/latest/download/Minecraft-Architect-AI-Skill.zip) 并解压，找到包含 `SKILL.md`、`references/` 和 `scripts/` 的 **`minecraft-scene-design`** 文件夹。保留这个文件夹及其内部结构。
 2. **使用 Codex** 时，将整个文件夹复制到下表的一个位置。若技能列表没有刷新，重启 Codex。**只用命令行** 时可跳过复制，直接在解压目录工作。
 3. 使用 Python 3.10 或更高版本，按下方[环境准备](#setup)安装依赖并运行自检。请让 Codex 使用同一 Python 环境。
 
@@ -62,7 +80,7 @@ Plan a Minecraft Java build in plain language, then inspect it block by block in
 
 打开生成的 `preview.html`。拖动旋转，滚轮缩放，按住 Shift 拖动平移，点击方块查看坐标和状态。调整 **剖切 Y** 查看室内。工程声明了 `roads[].lines` 时，可以选路线并点击 **沿路漫游**。
 
-> **检查范围**　整体连通不保证每根柱子都接到梁上。用 `joints` 声明接点，用 `covers` 指定应封闭的屋面，用 `roads[].lines` 标出即使能绕行也不能中断的路段。光照、透明排序和行走均为离线模拟。动画纹理使用首帧。
+> **验证边界**　只检查已声明的局部接点、覆盖区域和路线。光照、透明排序与通行为离线模拟，动画贴图使用首帧。工具不会启动游戏或服务器，也不会向存档写入建筑。
 
 [继续阅读环境准备与命令行流程 ↓](#setup)
 
@@ -70,24 +88,40 @@ Plan a Minecraft Java build in plain language, then inspect it block by block in
 
 ## English
 
-**Minecraft Architect AI Skill** turns a design brief into a block model, a walkable WebGL preview, a material list and verified structure files. Let Codex plan the build from its footprint and style, or run the Python tools on a JSON project.
+**Minecraft Architect AI Skill** pairs regional architectural traditions with modeling tools for Minecraft Java Edition. Give Codex a location, period and building type to guide the layout, roofline and ornament. Send the finished `preview.html` to a reviewer who can walk through the design in a browser.
 
-> **Browser-only 3D previews**  
-> The tools read models and textures from a local vanilla JAR. Minecraft, its launcher and servers stay closed. The tools leave world saves untouched.
+### From regional traditions to block placement
 
-### Features
+The [regional design guide](minecraft-scene-design/references/regions.md) contains **100 entries in 10 geographic groups**. Each connects a plan or silhouette to the placement of ornament and a practical way to build it with blocks.
 
-| Stage | Tools | What to review |
+| Tradition | Design question | Block strategy |
 | --- | --- | --- |
-| Design | Choose a regional tradition, period and building type. Lay out bays, columns, roofs and ornament. | Silhouette, proportions and how patterns meet at corners |
-| Modeling and terrain | Compose arches, domes, arrays and terrain in JSON or Python. Survey Java chunks in read-only mode. | Footprint, protected areas and changes in elevation |
-| Structure and access | Detect detached parts. Check declared joints, roof coverage, routes and sightlines. | Beam gaps, roof holes, bridge approaches, stair orientation and headroom |
-| Browser review | Inspect vanilla textures, slice floors, pick blocks and follow named routes. | Texture alignment, interiors, daylight, dusk, skylight and block light |
-| Export and verification | Export structures, material counts and reports. Split large jobs into tiles and resume interrupted exports. | Dimensions, versions, coordinates, block states and tile completeness |
+| Jiangnan gardens, China | When should the garden come into view along the corridor? | Reserve eye-level openings, work inward from the frames and check the view as you walk. |
+| Kyoto machiya, Japan | How do the shop, living quarters and courtyard connect on a narrow plot? | Keep a side passage open, leave the court uncovered and recess the wall behind the lattice. |
+| Four-iwan courtyards, Iran | How deep should the vaulted halls feel from the court? | Design the elevation and section together, then carry the border pattern into the arch. |
+| Madrasa courtyards, Morocco | Where should tile, plaster and timber meet? | Align material transitions around the court and vary the depth of plaster recesses and eaves. |
+| Canal houses, Netherlands | What makes a row of narrow facades feel distinct? | Set plot widths and eave heights first. Shape each gable separately and join the roof behind it. |
+| Stone fretwork in Oaxaca, Mexico | How can a stepped band keep its width at a turn? | Reserve the inside corners before interlocking adjacent bands. |
+
+### Deliver a 3D website in one offline file
+
+**The author** uses Python and a matching local vanilla JAR to embed geometry, textures and routes in a single HTML file. **The reviewer** opens it offline in a WebGL browser. No Minecraft installation, Python environment or local server is needed to view it.
+
+| Review | Viewer controls |
+| --- | --- |
+| Massing and interiors | Orbit and zoom, switch to a top or front view and move **剖切 Y** to reveal each floor. |
+| The approach to an entrance | Pick a planned route and select **沿路漫游**. Pause at bridge ends, corners and thresholds. |
+| Materials and lighting | Select a block for its coordinates and state. Toggle **暮色** for dusk and compare light probe readings. |
+
+### Checks and exports
+
+- **Structure** · Detect detached parts. Specify `joints` for beam and column contacts and `covers` for roof coverage.
+- **Access** · Mark mandatory paths in `roads[].lines` so a detour cannot hide a broken segment.
+- **Delivery** · Export material counts, reports and structures. Split large jobs into tiles, resume interrupted exports and verify block states by reading files back.
 
 ### Installation
 
-1. Select **Code → Download ZIP** on the repository page and extract the archive. Locate the **`minecraft-scene-design`** folder containing `SKILL.md`, `references/` and `scripts/`. Keep those files together.
+1. [Download the latest ZIP](https://github.com/yourloopyfish/Minecraft-Architect-AI-Skill/releases/latest/download/Minecraft-Architect-AI-Skill.zip) and extract it. Locate the **`minecraft-scene-design`** folder containing `SKILL.md`, `references/` and `scripts/`. Keep those files together.
 2. **For Codex**, copy the entire folder to one location below. Restart Codex if the skill does not appear. **For CLI use only**, skip this step and work from the extracted folder.
 3. Use Python 3.10 or newer. Follow [Setup](#setup) to install dependencies and run the tests. Have Codex use the same Python environment.
 
@@ -119,7 +153,7 @@ Export [format] and verify it by reading it back. Do not launch the game.
 
 Open `preview.html` in a WebGL browser. Drag to rotate, scroll to zoom, Shift-drag to pan and click a block to inspect its coordinates and state. Use **剖切 Y** to reveal interiors. With `roads[].lines` defined, select a route and click **沿路漫游** to follow it.
 
-> **Coverage**　A connected building can still have a gap above a column. Declare critical connections in `joints`, closed roof areas in `covers` and mandatory paths in `roads[].lines`. Lighting, transparency and movement are approximations. Animated textures use their first frame.
+> **Scope**　Local checks cover the joints, roof areas and routes you declare. Lighting, transparency and movement are approximations. Animated textures use the first frame. The tools leave the game, server and world saves untouched.
 
 ---
 
