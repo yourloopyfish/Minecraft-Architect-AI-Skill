@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方块建筑 · 3D 审阅</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf2ed;background:#14292c;font:14px system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column}
+header,footer{padding:13px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+b{letter-spacing:2px;font-size:17px}small{color:#a3c6c0;font-size:13px;margin-right:auto}
+#line{max-width:min(46vw,260px)}#trip:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+button,select{cursor:pointer;background:#234044;font:inherit;color:inherit;padding:7px 12px;border:1px solid #466264;border-radius:6px}
+button:hover,button.on{background:#b5e5cd;color:#183432}input{vertical-align:middle;accent-color:#9fdac0;width:120px}
+canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:grab;background:linear-gradient(#85b9d0,#e8e4d3 65%,#abbebb)}
+footer{font-size:13px;color:#bfd6d0}#readout{margin-left:auto;color:#ffd597;font-variant-numeric:tabular-nums}
+@media(max-width:750px){header,footer{padding:9px;gap:5px}button,select{font-size:12px;padding:6px}small{width:100%}}
+</style>
+<header><b>建筑审阅</b><small id="meta"></small><button id="reset">总览</button><button id="top">俯视</button><button id="front">正面</button><button id="night">暮色</button><label>剖切 Y <input id="level" type="range"><output id="height"></output></label></header>
+<canvas></canvas>
+<footer><span id="trip"><select id="line" aria-label="漫游路线"></select> <button id="walk">沿路漫游</button> <input aria-label="路程" type="range" id="progress" min="0" max="1000" value="0"> <button id="back">退出漫游</button></span>拖动旋转 · 滚轮缩放 · Shift 拖动平移 · 点选方块 <span id="readout"></span></footer>
+<script>
+const model=__SCENE__,ui=k=>document.getElementById(k),canvas=document.querySelector("canvas"),gl=canvas.getContext("webgl",{antialias:true,alpha:true,preserveDrawingBuffer:true});
+const [X,Y,Z]=model.lo,[W,H,D]=model.size,slider=ui('level');
+ui("meta").textContent=[W,H,D].join(" × ")+"  /  "+model.cells.length.toLocaleString()+" 格 · 原版 "+model.version+" · "+model.atlas.slots.length+" 张贴图";
+slider.min=Y;slider.max=Y+H-1;slider.value=slider.max;
+if(!gl){ui("meta").textContent="浏览器未启用 WebGL";throw Error("WebGL unavailable")}
+const prog=gl.createProgram();
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(prog,s)}
+shader(gl.VERTEX_SHADER,`
+attribute vec3 pos,col;attribute vec2 uv,illum;attribute float id;
+varying vec3 color;varying vec2 tex,power;varying float idx;
+uniform vec3 camera,side,up,forward;uniform vec2 lens;uniform float nearD,farD;
+void main(){
+ vec3 q=pos-camera;float d=dot(q,forward);
+ gl_Position=vec4(vec2(dot(q,side),dot(q,up))*lens,d*(farD+nearD)/(farD-nearD)-2.*nearD*farD/(farD-nearD),d);
+ color=col;tex=uv;power=illum;idx=id;
+}`);
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+varying vec3 color;varying vec2 tex,power;varying float idx;
+uniform float dusk,picking;
+uniform sampler2D sheet;
+void main(){
+ vec4 pixel=texture2D(sheet,tex);
+ if(pixel.a<.01)discard;
+ if(picking>.5){float k=floor(idx+.5);gl_FragColor=vec4(mod(k,256.),mod(floor(k/256.),256.),floor(k/65536.),255.)/255.;return;}
+ vec3 sky=mix(vec3(1.),vec3(.24,.32,.51),dusk)*power.x;
+ vec3 lamp=vec3(1.,.87,.68)*power.y;
+ gl_FragColor=vec4(pixel.rgb*color*(.23+.77*max(sky,lamp)),pixel.a);
+}`);
+gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+const uniform=k=>gl.getUniformLocation(prog,k),set=(k,v)=>gl.uniform1f(uniform(k),v);
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+for(const [key,n,off] of [["pos",3,0],["col",3,3],["uv",2,6],["illum",2,8],["id",1,10]]){
+ let k=gl.getAttribLocation(prog,key);gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,n,gl.FLOAT,false,44,4*off)
+}
+const defs=model.palette,atlas=model.atlas;
+const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const lamps=unpack(model.light);
+const sheet=gl.createTexture();
+gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,sheet);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,atlas.side,atlas.side,0,gl.RGBA,gl.UNSIGNED_BYTE,unpack(atlas.rgba));
+gl.uniform1i(uniform("sheet"),0);
+if(gl.getError()!==gl.NO_ERROR){ui("meta").textContent="原版纹理载入失败";throw Error("Atlas upload failed")}
+for(const def of defs){
+ def.rise=def.name.includes("_slab[")&&def.name.includes("type=bottom")?.5:1;
+ def.blend=/(:water\b|stained_glass|:ice\b)/.test(def.name);
+ def.fluid=/^minecraft:(water|lava)\b/.test(def.name);
+}
+const at=(x,y,z)=>((x-X+1)*(H+2)+(y-Y+1))*(D+2)+(z-Z+1);
+const ids=new Map(model.cells.map(([x,y,z,i])=>[at(x,y,z),i]));
+function block(x,y,z){return defs[ids.get(at(x,y,z))]}
+let meshSize=0,solidSize=0;
+function mesh(){
+ const solid=[],glass=[],cap=Number(slider.value);ui('height').textContent=cap;
+ for(let index=0;index<model.cells.length;index++){
+  const [x,y,z,id]=model.cells[index];if(y>cap)continue;
+  const def=defs[id],data=def.blend?glass:solid;
+  const above=def.fluid&&y<cap&&block(x,y+1,z)===def;
+  for(const [quad,n,tid,uv,angle,outer] of def.faces){
+   const [dx,dy,dz]=n.map(Math.round),nx=x+dx,ny=y+dy,nz=z+dz;
+   const adj=ny<=cap?block(nx,ny,nz):null;
+   if((outer&&adj?.full)||((def.blend||def.fluid)&&adj===def&&(outer||def.fluid)))continue;
+   const sample=lamps[outer||def.fluid?at(nx,ny,nz):at(x,y,z)];
+   const sky=(sample>>4)/15,light=Math.max(sample&15,def.emission)/15;
+   const shade=def.emission?1:.80+.20*n[1]-.14*Math.abs(n[0]);
+   const [left,top,w,h,tint]=atlas.slots[tid];
+   const pts=[];
+   for(let j=0;j<4;j++){
+    let s=j&1,t=j>>1;
+    for(let k=0;k<angle;k++)[s,t]=[t,1-s];
+    const u=(left+(uv[0]+s*(uv[2]-uv[0]))*w/16)/atlas.side;
+    const v=(top+(uv[1]+t*(uv[3]-uv[1]))*h/16)/atlas.side;
+    const p=quad[j];let ao=1;
+    if(outer&&!def.emission){
+     for(let axis=0;axis<3;axis++){
+      if(Math.abs(n[axis])>.01||Math.abs(p[axis]-.5)<.49)continue;
+      let q=[nx,ny,nz];q[axis]+=p[axis]>.5?1:-1;
+      if(q[1]<=cap&&block(...q)?.full)ao-=.10
+     }
+    }
+    pts.push([x+p[0],y+(above&&p[1]>.5?1:p[1]),z+p[2],...tint.map(c=>c*shade*ao),u,v,sky,light,index+1])
+   }
+   for(const j of [0,1,2,1,3,2])data.push(...pts[j])
+  }
+ }
+ const verts=new Float32Array(solid.length+glass.length);
+ verts.set(solid);verts.set(glass,solid.length);
+ gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);meshSize=verts.length/11;solidSize=solid.length/11
+}
+let pendingFrame=0;
+let yaw=.46,pitch=.42,zoom=1,panX=0,panY=0,drag=null,dusk=0,riding=false,progress=0,playing=false,old=0,points=[];
+const center=[X+W/2,Y+H*.40,Z+D/2];
+const tracks=model.roads.flatMap(s=>s.tracks||[]);
+const names=model.roads.flatMap(s=>s.names||s.tracks.map(()=>""));
+ui("trip").hidden=!tracks.length;
+tracks.forEach((line,i)=>ui('line').add(new Option((names[i]||("路线 "+(i+1)))+" · "+(line.length-1)+" 格",i)));
+function route(){
+ let track=tracks[+ui('line').value];points=[];
+ for(let j=0;j<track.length;j++){
+  let [x,y,z]=track[j],tile=block(x,y,z),a=track[Math.max(j-1,0)],b=track[Math.min(j+1,track.length-1)];
+  let dx=Math.sign(b[0]-a[0]),dz=Math.sign(b[2]-a[2]);
+  if(tile.name.includes('_stairs')){
+   let asc=tile.name.includes("facing="+(dx===1?'east':dx===-1?'west':dz===1?'south':'north'));
+   for(let sign of [-1,1])points.push([x+.5+dx*sign*.25,y+1.62+(asc===(sign>0)?1:.5),z+.5+dz*sign*.25])
+  }else points.push([x+.5,y+tile.rise+1.62,z+.5])
+ }
+ progress=0;ui('progress').value=0
+}
+if(tracks.length)route();
+const lengths=()=>points.length-1;
+function along(p){
+ p=Math.max(0,Math.min(lengths(),p));
+ let n=Math.min(lengths()-1,Math.floor(p)),f=p-n;
+ return points[n].map((v,i)=>v+(points[n+1][i]-v)*f)
+}
+function paint(pick=false){
+ const w=canvas.width,h=canvas.height,aspect=w/h;
+ let a=yaw,b=pitch,fov=.43,cam;
+ if(riding){
+  cam=along(progress*lengths());let start=along(Math.max(0,progress*lengths()-.2)),end=along(Math.min(lengths(),progress*lengths()+.9));
+  a=Math.atan2(start[0]-end[0],start[2]-end[2])+yaw;b=pitch;fov=.68;
+  ui("readout").textContent="眼位 "+cam.map(v=>v.toFixed(1)).join(" · ")
+ }
+ let u=[Math.cos(a),0,-Math.sin(a)],v=[-Math.sin(a)*Math.sin(b),Math.cos(b),-Math.cos(a)*Math.sin(b)],f=[-Math.sin(a)*Math.cos(b),-Math.sin(b),-Math.cos(a)*Math.cos(b)];
+ const r=Math.max(Math.hypot(W,D)*.64/aspect,H*.66,Math.max(W,D)*.62)/Math.tan(fov)/zoom+Math.max(W,D)*.19/zoom;
+ if(!riding)cam=center.map((n,i)=>n-f[i]*r-u[i]*panX+v[i]*panY);
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ for(let [k,val] of Object.entries({camera:cam,forward:f,side:u,up:v}))gl.uniform3fv(uniform(k),val);
+ gl.uniform2f(uniform('lens'),1/Math.tan(fov)/aspect,1/Math.tan(fov));set('nearD',.06);set('farD',Math.max(600,r*5));set("dusk",dusk);set("picking",pick?1:0);
+ gl.drawArrays(gl.TRIANGLES,0,solidSize);
+ if(!pick){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)}
+ gl.drawArrays(gl.TRIANGLES,solidSize,meshSize-solidSize);gl.disable(gl.BLEND)
+}
+let dirty=false;
+function draw(){if(dirty)return;dirty=true;requestAnimationFrame(()=>{paint();dirty=false})}
+function stop(){cancelAnimationFrame(pendingFrame);playing=false;ui('walk').textContent="沿路漫游"}
+function setCam(y,p,z){stop();riding=false;yaw=y;pitch=p;zoom=z;panX=panY=0;ui('readout').textContent='';draw()}
+function reset(){if(slider.value!==slider.max){slider.value=slider.max;mesh()}setCam(.41,.37,.97)}
+ui('top').onclick=()=>setCam(0,Math.PI/2,1.18);
+ui('front').onclick=()=>setCam(0,.07,1.04);
+ui('reset').onclick=reset;ui('back').onclick=()=>{progress=0;ui("progress").value=0;reset()};
+slider.oninput=()=>{stop();mesh();draw()};
+ui('night').onclick=()=>{dusk=1-dusk;ui('night').classList.toggle('on',!!dusk);canvas.style.background=dusk?"linear-gradient(#152037,#493b58 56%,#b37c65)":"";draw()};
+function step(time){
+ if(!playing)return;
+ let dt=Math.max(0,Math.min(.18,(time-old)*.001));old=time;
+ progress=Math.min(1,progress+dt*3.2/lengths());ui('progress').value=Math.round(progress*1000);paint();
+ if(progress>=1)stop();else pendingFrame=requestAnimationFrame(step)
+}
+function ride(){
+ if(!riding){riding=true;yaw=0;pitch=-.125}
+ if(slider.value!==slider.max){slider.value=slider.max;mesh()}
+ draw()
+}
+ui('line').onchange=()=>{stop();route();ride();yaw=0;pitch=-.125};
+ui('progress').oninput=()=>{stop();progress=Number(ui('progress').value)/1000;ride()};
+ui('walk').onclick=()=>{
+ if(playing)return stop();ride();if(progress>=1)progress=0;
+ playing=true;ui('walk').textContent='暂停';old=performance.now();pendingFrame=requestAnimationFrame(step)
+};
+canvas.onwheel=e=>{e.preventDefault();if(!riding){zoom=Math.min(12,Math.max(.3,zoom*Math.exp(-e.deltaY*.0012)));draw()}};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch,panX,panY,e.shiftKey||e.button===2]};
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointermove=e=>{
+ if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+ if(drag[6]&&!riding){let scale=Math.max(W,D)/canvas.clientHeight/zoom;panX=drag[4]+dx*scale;panY=drag[5]+dy*scale}
+ else{yaw=drag[2]-dx*.006;pitch=Math.max(-1.55,Math.min(1.57,drag[3]+dy*.006))}
+ draw()
+};
+canvas.onpointerup=e=>{
+ if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4&&!riding){
+  const pixel=new Uint8Array(4);paint(true);
+  gl.readPixels(Math.floor(e.offsetX*canvas.width/canvas.clientWidth),canvas.height-1-Math.floor(e.offsetY*canvas.height/canvas.clientHeight),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+  let cell=model.cells[pixel[0]+pixel[1]*256+pixel[2]*65536-1];
+  ui("readout").textContent=cell?cell.slice(0,3).join(", ")+"   "+defs[cell[3]].name:"";paint()
+ }
+ drag=null
+};
+canvas.onpointercancel=()=>drag=null;
+new ResizeObserver(()=>{let r=Math.min(2,window.devicePixelRatio);canvas.width=canvas.clientWidth*r;canvas.height=canvas.clientHeight*r;draw()}).observe(canvas);
+mesh();reset()
+</script></html>
